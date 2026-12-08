@@ -94,6 +94,10 @@
 // - the float mode of the adds of the eight reads: a lane that stored at once gives its neighbours a register that
 //   is no float of the program's (0x640-0x644), which the host adds with its own denormal handling;
 // - the 4 x F32 type of each typed view and the raw view of the tile records are the translation's.
+// - Final Atlas B stores (`tl_1_288`) pack linear 6-bit visibility in bits [7:2] and 2-bit temporal class
+//   in bits [1:0] (`(round(63 * v) << 2) | min(class, 3)`) so TL_PS_* reads linear visibility via `byte / 255`
+//   without squaring; input Atlas A reads (`tl_1_128`) stay in console `class<<6 | round(63*sqrt(v))` format
+//   (#2806, #3096, see also `linear_shadow_atlas_b` in `crates/larp-shader/src/emit/by_hash.rs`).
 
 #include "view_heap_layout.hlsli"
 
@@ -389,7 +393,7 @@ void comp_main()
     uint _1050 = (uint(asuint16(float16_t(asfloat(_924)))) & 65535u) << 16u;
     uint _1052 = _925 ? (((_925 ? ((_938 & 4294901760u) | (uint(asuint16(float16_t(asfloat(_938)))) & 65535u)) : _938) & 65535u) | _1050) : _938;
     uint _1055 = _925 ? uint(asfloat(_925 ? asuint(_943) : _177)) : _177;
-    uint _1068 = ((_925 ? ((3u < _1055) ? 3u : _1055) : _177) << 6u) | (_925 ? uint(asfloat(_925 ? asuint(mad(63.0f, asfloat(_925 ? asuint(sqrt(asfloat(_938))) : _928), 0.5f)) : _928)) : _928);
+    uint _1068 = _925 ? ((min(uint(mad(63.0f, saturate(asfloat(_938)), 0.5f)), 63u) << 2u) | ((3u < _1055) ? 3u : _1055)) : ((_177 << 6u) | _928);
     uint _1069 = _925 ? _1068 : _73;
     uint _1072 = _925 ? ((_78 + (_925 ? (_73 << 3u) : _482)) << 2u) : _928;
     uint _1074 = _925 ? (_327 + _78) : _482;
@@ -1525,7 +1529,7 @@ void comp_main()
     uint _5349 = _4913 ? asuint(_5347) : _4852;
     precise float _5355 = 0.5f + asfloat(_1102 ? (_4850 ? _1074 : (_1102 ? asuint((_4837 || (_4843 == 0.0f)) ? 0.0f : _4844) : _4805)) : _4805);
     uint _5369 = _1102 ? ((_925 ? false : (0.0f == asfloat(_4824))) ? 0u : (_1102 ? uint(asfloat(_1102 ? asuint(_5355) : _5349)) : _5349)) : _5349;
-    uint _5377 = ((_1102 ? ((3u < _5369) ? 3u : _5369) : _5349) << 6u) | (_1102 ? uint(asfloat(_1102 ? asuint(mad(63.0f, asfloat(_1102 ? asuint(sqrt(asfloat(_5349))) : _5303), 0.5f)) : _5303)) : _5303);
+    uint _5377 = _1102 ? ((min(uint(mad(63.0f, saturate(asfloat(_5349)), 0.5f)), 63u) << 2u) | ((3u < _5369) ? 3u : _5369)) : ((_5349 << 6u) | _5303);
     if (_1102)
     {
         heap_RWTexture2D_float4(min(tl_1_288, NULL_SLOT))[uint2(_1102 ? (_328 + _1078) : _328, _1102 ? (_1077 + _1079) : _5349)] = float4(asfloat(_1102 ? _5377 : _5303), asfloat(_1102 ? _5377 : _1079), asfloat(_1102 ? _5377 : _1078), asfloat(_1102 ? _5377 : _1077));
